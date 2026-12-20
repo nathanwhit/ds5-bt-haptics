@@ -40,6 +40,47 @@ internal static class Hide
     }
     static State Read() => Parse(Run("--inv-state", "--cloak-state", "--app-list", "--dev-list"));
 
+    static string[] LocalApps() =>
+        [Environment.ProcessPath!, Path.Combine(AppContext.BaseDirectory, "ds5-bt-haptics.exe")];
+
+    static void Save(Changes changes)
+    {
+        Directory.CreateDirectory(Folder);
+        string temp = Record + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(changes));
+        File.Move(temp, Record, overwrite: true);
+    }
+
+    internal static void RepairPaths(bool automatic)
+    {
+        var saved = Load();
+        if (saved == null) return;
+        var state = Read();
+        if (automatic && !state.Enabled) return;
+        var missing = LocalApps().Where(File.Exists).Where(path => !state.Apps.Contains(path)).ToArray();
+        if (missing.Length == 0)
+        {
+            if (!automatic) MessageBox.Show("HidHide already allows the installed bridge apps.", "DualSense");
+            return;
+        }
+
+        string message = "HidHide is missing these application paths. This can happen after moving the folder.\n\n" +
+            string.Join("\n", missing) + "\n\nAllow these apps to see hidden devices? Existing entries will stay in place.";
+        if (MessageBox.Show(message, "Repair HidHide paths", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+
+        // Recheck after the prompt so Undo never claims a path registered while it was open.
+        var current = Read();
+        var additions = missing.Where(path => File.Exists(path) && !current.Apps.Contains(path)).ToArray();
+        if (additions.Length == 0) return;
+        Save(saved with { Apps = saved.Apps.Union(additions, StringComparer.OrdinalIgnoreCase).ToArray() });
+        Run(additions.SelectMany(path => new[] { "--app-reg", path }).ToArray());
+        var after = Read();
+        if (!missing.All(after.Apps.Contains))
+            throw new IOException("Could not verify the new paths. Check Applications in HidHide Configuration Client.");
+        MessageBox.Show("HidHide paths verified. If the controller is still missing, reconnect it over Bluetooth.", "DualSense");
+    }
+
     internal static void Configure(bool undo)
     {
         var before = Read();
@@ -54,7 +95,7 @@ internal static class Hide
             if (saved != null) throw new IOException("Undo the previous setup before reconfiguring.");
             using var dialog = new OpenFileDialog { Title = "Select DS4Windows.exe or Cancel to skip DS4Windows", Filter = "Applications|*.exe" };
             string? ds4 = dialog.ShowDialog() == DialogResult.OK ? dialog.FileName : null;
-            var apps = new List<string> { Environment.ProcessPath!, Path.Combine(AppContext.BaseDirectory, "ds5-bt-haptics.exe") };
+            var apps = LocalApps().ToList();
             if (ds4 != null) apps.Add(ds4);
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var device in DualSenseDevice.Enumerate())
@@ -85,11 +126,7 @@ internal static class Hide
         if (MessageBox.Show(note + "\n\n" + string.Join("\n", delta.Apps.Concat(delta.Devices)) +
             "\n\nDS4Windows selection: " + (delta.Ds4 ?? "none") + "\n\nContinue?", "DualSense • HidHide",
             MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-        if (!undo)
-        {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(Record, JsonSerializer.Serialize(delta));
-        }
+        if (!undo) Save(delta);
         if (args.Count > 0) Run(args.ToArray());
         var after = Read();
         if (delta.Apps.Any(a => after.Apps.Contains(a) == undo) || delta.Devices.Any(d => after.Devices.Contains(d) == undo)

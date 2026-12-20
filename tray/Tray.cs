@@ -19,6 +19,7 @@ internal static class Tray
         menu.Items.Add(new ToolStripSeparator());
         var launch = menu.Items.Add("Switch to DS4Windows");
         var setup = menu.Items.Add("Set up HidHide...");
+        var repair = menu.Items.Add("Repair HidHide paths...");
         var undo = menu.Items.Add("Undo HidHide setup...");
         menu.Items.Add(new ToolStripSeparator());
         var startup = new ToolStripMenuItem("Start on startup");
@@ -83,7 +84,7 @@ internal static class Tray
                 var saved = Hide.Load();
                 ds4Path = saved?.Ds4;
                 setup.Enabled = saved == null;
-                undo.Enabled = saved != null;
+                repair.Enabled = undo.Enabled = saved != null;
             }
             catch (Exception e) { MessageBox.Show(e.Message, "DualSense settings"); }
         }
@@ -119,7 +120,7 @@ internal static class Tray
             pendingStart = false;
             if (busy) return;
             busy = true;
-            toggle.Enabled = launch.Enabled = setup.Enabled = undo.Enabled = quit.Enabled = false;
+            toggle.Enabled = launch.Enabled = setup.Enabled = repair.Enabled = undo.Enabled = quit.Enabled = false;
             status.Text = icon.Text = "DualSense • Switching...";
             try
             {
@@ -185,6 +186,16 @@ internal static class Tray
             Reload();
             Refresh();
         }
+        void CheckPaths(bool automatic)
+        {
+            try { Hide.RepairPaths(automatic); }
+            catch (Exception e)
+            {
+                if (automatic) icon.ShowBalloonTip(5000, "Could not check HidHide paths", e.Message, ToolTipIcon.Warning);
+                else MessageBox.Show(e.Message, "HidHide");
+            }
+        }
+        repair.Click += (_, _) => CheckPaths(false);
         setup.Click += (_, _) => Configure(false);
         undo.Click += (_, _) => Configure(true);
         launch.Click += async (_, _) => await SwitchMode(true);
@@ -203,6 +214,7 @@ internal static class Tray
             else Refresh();
         };
         Refresh();
+        CheckPaths(true);
         timer.Start();
         try { Application.Run(); }
         finally { timer.Stop(); Stop(); icon.Visible = false; }
