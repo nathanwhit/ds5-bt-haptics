@@ -1,155 +1,78 @@
-# DS5 BT Haptics
+# DualSense local tray for Windows
 
-**DualSense HD haptics over Bluetooth on Windows, without a dongle.**
+This fork builds a console bridge and a lightweight Windows tray app from the same controller code. The [upstream app and installer](UPSTREAM.md) are separate. Use the scripts below for this version.
 
-A software-only take on [DS5Dongle](https://github.com/awalol/DS5Dongle) by awalol. Instead of a
-Raspberry Pi Pico acting as a USB bridge, this program presents a **virtual wired DualSense** to
-Windows (via [usbip-win2](https://github.com/vadimgrn/usbip-win2)) and forwards everything to your
-Bluetooth controller, including the HD haptics that PC games only send to a wired controller.
+## First run
 
-```
-Game ──USB audio ch 3/4──▶ virtual USB DualSense (usbip-win2)
-                                │  USB/IP on 127.0.0.1:3240
-                                ▼
-                       ds5-bt-haptics bridge ──report 0x32 (3 kHz haptics)──▶ DualSense (Bluetooth)
-                                │             ──report 0x36/0x39 (haptics + Opus speaker audio)──▶
-                                ▲             ──report 0x31 (light bar, triggers, rumble)──▶
-                                └──────────── input report 0x31 ◀────────────────────────
-```
+Install Git for Windows and the .NET 8 SDK for Windows x64. Clone this fork to a permanent location and double-click **Start DualSense.cmd** to build and launch. Run as your regular Windows user.
 
-> Status: experimental, tested on one Windows 11 PC with a standard DualSense. The app speaks
-> English and German. Not affiliated with Sony or with the DS5Dongle project.
+    git clone https://github.com/nathanwhit/ds5-bt-haptics.git local-bridge
 
-## Features
+### Moving from the ZIP
 
-- Tray app with installer: status, battery, haptics strength, start with Windows; sets up
-  usbip-win2 and HidHide for you and reconnects on its own
-- HD haptics from games that support the DualSense on PC (tested: *007 First Light*, which uses
-  Sony's `libScePad`)
-- Adaptive triggers, light bar, player LEDs and classic rumble (output report passthrough)
-- Buttons, sticks, touchpad, motion sensors (input report passthrough, ~440 Hz)
-- `loopback` mode: turns whatever Windows is playing into haptics; works with any game, no driver needed
-- Controller speaker and headphone jack: Windows sound on the virtual controller (channels 1/2)
-  is Opus-encoded and sent along with the haptics, as DS5Dongle does; the Windows volume slider applies
-- Several controllers at once (up to 4), each with its own virtual pad that it gets back after reconnecting
-- Battery warning at 20 % and 10 %, switch a controller off after a chosen idle time or from the flyout
-- Update check: a new release is downloaded, checked against GitHub's SHA-256 and installed with one click
-- No kernel driver of its own, no test signing: uses the signed usbip-win2 driver
+To preserve HidHide and Windows startup paths, exit the tray and console, rename the old folder to local-bridge-backup, then clone into the original location. For example, from PowerShell in Downloads:
 
-Not yet supported: the controller microphone (currently delivers silence).
+    Rename-Item local-bridge local-bridge-backup
+    git clone https://github.com/nathanwhit/ds5-bt-haptics.git local-bridge
+    cd local-bridge
+    if (Test-Path ../local-bridge-backup/src/packages.lock.json) { Copy-Item ../local-bridge-backup/src/packages.lock.json DS5BtHaptics/ }
+    if (Test-Path ../local-bridge-backup/tray/packages.lock.json) { Copy-Item ../local-bridge-backup/tray/packages.lock.json tray/ }
+    & '.\Start DualSense.cmd'
 
-## Install
+Keep the backup until both modes work. The executable paths stay under out and the per-user settings remain outside the checkout.
 
-1. Download **`DS5BtHaptics-Setup.exe`** from the [latest release](https://github.com/yyusvf/ds5-bt-haptics/releases/latest)
-   and run it. It installs for the current user, no admin rights needed; the .NET 8 Desktop
-   Runtime is downloaded if missing.
-2. The app opens next to the clock. If something is missing it shows one step at a time:
-   - **usbip-win2**: downloaded from its official GitHub release, checksum and signature verified,
-     then its own setup runs (it briefly restarts the USB hubs; a restore point doesn't hurt).
-   - **HidHide**: same, from its official release.
-   - **HidHide einrichten**: allows the app to see the Bluetooth DualSense and hides it from games,
-     so they only see the virtual wired one. Windows asks for admin rights once.
-3. Turn on the controller (PS button). Done. The app starts with Windows and lives in the tray.
+## Updating
 
-Don't run other DualSense tools (DSX, DS4Windows) at the same time. Uninstalling offers to make
-the Bluetooth controller visible to games again.
+Double-click **Update.cmd** between games. It pulls origin/main with fast-forward only, builds in a temporary folder and runs the protocol tests before asking this checkout's tray to exit. It replaces the published files and starts the new tray using your existing launch preference. Close any console bridge first. A pull or build failure leaves the running tray alone. If the build fails after a pull, fix the reported problem and rerun Update.cmd. The script refuses local file changes. Review remote changes before updating if you want to inspect new code before it runs.
 
-## Usage
+For manual updates exit the tray, run `git pull --ff-only`, then `.\Build.ps1`, and launch **Start DualSense.cmd**.
 
-Click the tray icon for the flyout:
+## Tray controls
 
-- **Bridge** switch: off turns the controller back into a plain Bluetooth gamepad
-- Status of the controller (battery), the virtual USB controller and haptics, plus **Testen**,
-  which plays a test pattern through the virtual controller's audio device, like a game
-- Settings: haptics strength (live), lower latency, speaker and headphones, battery warning,
-  switch off when idle, start with Windows, language, appearance, automatic update check
+Check **Start on startup** to open the tray at sign-in. **Enable bridge on launch** requests native haptics on every launch. It stays off if DS4Windows mapping cannot be verified. If both programs start at sign-in, configure DS4Windows to start with mapping stopped.
 
-- **Games with their own Bluetooth haptics** (e.g. *Cyberpunk 2077*, found automatically in Steam
-  libraries; more can be added): while one runs, the bridge pauses and the game drives the real
-  Bluetooth controller itself. Otherwise both paths would fight over the haptics. The flyout asks
-  once to allow such games in HidHide. **Trotzdem aktivieren** on the controller card turns the
-  bridge on anyway until the game exits.
+1. Install the two drivers manually as described below. If already installed, leave them in place. Connect the physical controller over Bluetooth.
+2. Right-click the icon and choose **Set up HidHide**. Select your actual DS4Windows executable, or cancel the picker to skip it. Review the proposed changes before confirming. Setup allows the tray, console and selected app to see hidden devices. It hides connected Bluetooth DualSense controllers only. If hiding is currently off, enabling it also activates all existing hidden-device entries. The tool refuses inverted mode. Reconnect the controller.
+3. **Enable native haptics** starts the virtual USB bridge. Hover for status. Double-click toggles it. Run the devtest command below in PowerShell with the tray enabled. Never start a second console bridge.
+4. **Switch to DS4Windows** stops the bridge and requests Start in DS4Windows. **Enable native haptics** requests Stop if DS4Windows is open. You can leave DS4Windows open. These commands affect all DS4Windows controllers. The tray reads the Query.1.AppRunning response directly from DS4Windows shared memory during switching only. This avoids the blank command-line response in v3.9.9. If your version does not report status, verify manually when prompted. Use the tray to switch before opening games. Starting mapping directly in DS4Windows while the bridge is active could cause double inputs. Run both apps at the same privilege level.
+5. **Disable bridge** or **Exit** releases the virtual controller. The physical controller stays hidden. To restore direct Bluetooth access choose **Undo HidHide setup**. It removes entries added during setup, leaving earlier rules alone. If previously hidden, uncheck the controller manually for direct access. If new devices were added since setup, hiding stays enabled. Back up any custom settings before setup.
 
-The dot on the tray icon: green = ready, yellow = waiting for the controller, red = setup needed.
-The bridge reconnects on its own when the controller is switched off and on again; the virtual
-controller stays plugged in meanwhile, so running games keep it.
-**Start games after the controller is connected.** If a game stays silent, disable Steam Input
-for it and restart the game.
+Settings and undo data live in %LOCALAPPDATA%\DualSenseLocalTray\changes.json. Undo before moving apps or changing controller selection. If setup is interrupted or the file is lost, inspect HidHide Configuration Client and restore prior entries manually. Driver installation and other system settings are never changed by the launcher. No app updater or automatic driver downloads are included.
 
-The log is in `%LOCALAPPDATA%\DS5BtHaptics\bridge.log` (it contains your controller's Bluetooth
-address, so think twice before posting it).
+## Console reference and driver links
 
-### Command line
+### Local DualSense bridge for Windows x64
 
-The setup also installs `cli\ds5-bt-haptics.exe` (also available as a zip):
+This is the console project from [yyusvf/ds5-bt-haptics v0.3.0](https://github.com/yyusvf/ds5-bt-haptics/tree/3b07d4e0978dcf6924ea3d6c9b89f78dd03b3dac). The C# files are unchanged. A separate local Windows Forms tray uses the same bridge code. The local tray excludes the upstream auto-updater, driver downloads, installer and plugin. Console output is partly German. USB/IP listens on loopback. Other local processes can still reach that port.
 
-| Command | What it does | Needs |
-|---|---|---|
-| `bridge` | the bridge without the app (console, Ctrl+C stops) | usbip-win2, HidHide |
-| `devtest` | plays a test pattern on the virtual controller's audio device (ch 3/4), like a game | running bridge |
-| `loopback` | Windows audio → haptics, live | nothing |
-| `test` | test pattern directly over Bluetooth (left, right, both, sweep, clicks) | nothing |
-| `wav <file>` | audio file → haptics (4-ch files: ch 3/4) | nothing |
-| `list` | detected controllers and their output report IDs | nothing |
-| `selftest` | protocol checks incl. a simulated usbip client | nothing |
+## Build and test before installing drivers
 
-Options: `--gain 1..4`, `--single`, `--buf 16..127`, `--latency <ms>`, `--no-attach`, `--real-mac`, `-v`
+Choose a permanent checkout folder. Install the [Microsoft .NET 8 SDK for Windows x64](https://dotnet.microsoft.com/download/dotnet/8.0). In a normal PowerShell window in this folder, run
 
-The CLI needs its own HidHide entry (*Applications* in the HidHide Configuration Client).
+    .\Build.ps1
+    .\out\ds5-bt-haptics.exe list
+    .\out\ds5-bt-haptics.exe test
 
-## How it works / lessons learned
+The build restores from NuGet.org and runs the protocol and simulated USB/IP tests. Review any package warnings. Concentus and NAudio are pinned directly. Keep DS5BtHaptics/packages.lock.json and tray/packages.lock.json after the initial restore to enforce the resolved dependency versions and hashes on later builds. The first restore trusts NuGet. The displayed EXE hash is for tracking your own build.
 
-- **Bluetooth haptics**: report `0x32` (142 bytes) carries 64-byte frames of 8-bit stereo audio at
-  3 kHz plus a CRC32 seeded with the BT header byte `0xA2`, exactly as DS5Dongle sends it. Game audio
-  arrives as 48 kHz 4-channel USB audio; channels 3/4 are resampled to 3 kHz.
-- **USB/IP server**: a minimal USB/IP 1.1.1 server emulates the DualSense's USB descriptors, HID
-  endpoints, UAC1 controls and isochronous audio endpoints. Isochronous URBs are completed in real
-  time (1 packet = 1 ms).
-- **MAC spoofing**: if the virtual pad reports the real controller's Bluetooth address in feature
-  report `0x09`, Steam / GameInput think the same controller was plugged in by cable and drop the
-  Bluetooth link (Win32 error 1167). The bridge reports a locally administered variant instead.
-- **Timer throttling**: Windows 11 ignores `timeBeginPeriod` for processes without a visible window,
-  so waits snap to 15.6 ms. Audio completions then arrived in bursts and Windows kept resetting the
-  audio endpoint. The bridge uses a high-resolution waitable timer and opts out of power throttling.
-- Steam sends ~100 identical output reports per second; unchanged reports are forwarded at most every
-  500 ms so the haptics stream keeps priority on the Bluetooth link.
+For list and test, pair the controller over Bluetooth, unplug USB and exit Steam, DSX and DS4Windows. Hold the controller. Expect left, right, both, sweep and clicks over about seven seconds. If this fails, stop before installing drivers. This only tests Bluetooth output.
 
-## Building
+## Enable native game haptics
 
-```
-./build-release.ps1
-```
+1. Obtain [usbip-win2](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1) and [HidHide](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0) directly from their maintainers. These are the versions referenced by upstream. Check each installer's Digital Signatures tab for a valid signature and expected publisher before approving elevation. Stop if uncertain. Both install system drivers. Use the default USBip path C:\Program Files\USBip\usbip.exe. Restart if requested.
+The following steps 2 and 3 are for console-only use. Skip them when using the tray.
 
-Needs the .NET 8 SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php); writes
-`dist/DS5BtHaptics-Setup.exe`. `DS5BtHaptics` is the bridge and CLI, `DS5BtHaptics.App` the tray
-app (WPF), which compiles the bridge sources in. Its tray shell and theme come from
-[ysfUtil](https://github.com/yyusvf/ysfUtil).
+2. In HidHide Configuration Client, add the full path of out\ds5-bt-haptics.exe under Applications. Under Devices select only the physical Bluetooth DualSense. Enable device hiding and reconnect the controller. Leave the virtual USB controller visible. Note any preexisting settings for rollback.
+3. Run the following in a normal PowerShell window and keep it open.
 
-## ysfUtil plugin
+       .\out\ds5-bt-haptics.exe bridge
 
-DS5 BT Haptics also runs inside [ysfUtil](https://github.com/yyusvf/ysfUtil) as a plugin: Settings →
-Modules → DS5 BT Haptics → Install. It uses the same bridge (`DS5BtHaptics/`, linked into
-`DS5BtHaptics.Plugin/`); the bridge runs in its own ysfUtil process, just like in the app. Every
-release builds `ds5-haptics.ysfplugin.zip` and attaches it, so ysfUtil updates along with the app.
+4. In a second window in the same folder run the following to test the virtual USB audio path through channels 3 and 4.
 
-To build it locally, check out ysfUtil next to this repository (`..\ysfUtil`) and run:
+       .\out\ds5-bt-haptics.exe devtest
 
-```
-powershell -File DS5BtHaptics.Plugin/build-plugin.ps1
-```
+5. Leave the virtual controller audio endpoint enabled. Start a game known to have wired DualSense haptics, with Steam Input disabled for that game. Compare the same scene with a wired connection.
 
-Output: `dist\ds5-haptics.ysfplugin.zip`. Try it with `ysfUtil.exe --install-plugin <zip>`.
-In ysfUtil, HidHide has to allow ysfUtil.exe instead of the app; the plugin's setup card does that.
+## Stop or revert
 
-## Credits and license
-
-- [DS5Dongle](https://github.com/awalol/DS5Dongle) by awalol: Bluetooth haptics protocol, USB
-  descriptors and report translation were ported from its firmware. Thank you!
-- [usbip-win2](https://github.com/vadimgrn/usbip-win2), [HidHide](https://github.com/nefarius/HidHide),
-  [NAudio](https://github.com/naudio/NAudio)
-
-This project is MIT licensed, see [LICENSE](LICENSE). `DS5BtHaptics/Protocol.cs` is derived from
-DS5Dongle's MPL-2.0 file `src/audio.cpp` and stays under MPL-2.0. Details in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-Deutsche Kurzanleitung: [README.de.md](README.de.md)
+Exit the game and press Ctrl+C in the bridge window. HidHide settings persist. Uncheck the Bluetooth controller and remove the bridge application entry to restore direct access. Restore the prior hiding setting, reconnect, and uninstall the drivers through Windows Installed Apps if no other tools use them. Uncheck Start on startup before deleting the checkout.

@@ -7,3 +7,9 @@ obj/
 ds5-bt-haptics/
 *.log
 dist/
+
+# Local Windows tray builds and machine-specific first-restore locks
+/out/
+/.tray-build-*/
+/DS5BtHaptics/packages.lock.json
+/tray/packages.lock.json

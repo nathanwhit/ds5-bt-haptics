@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <PublishSingleFile>true</PublishSingleFile>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Icons/ready.ico</ApplicationIcon>
+    <AssemblyName>DualSenseTray</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Icons/*.ico" LogicalName="Icons.%(Filename)%(Extension)" />
+    <Compile Include="../DS5BtHaptics/*.cs" Exclude="../DS5BtHaptics/Program.cs" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+
+    <PackageReference Include="Concentus" Version="[2.2.3]" />
+
+    <PackageReference Include="NAudio" Version="[2.2.1]" />
+  </ItemGroup>
+
+</Project>

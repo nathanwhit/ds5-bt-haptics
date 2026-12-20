@@ -8,15 +8,16 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <PublishSingleFile>true</PublishSingleFile>
     <AssemblyName>ds5-bt-haptics</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
 
-    <PackageReference Include="Concentus" Version="2.2.3" />
+    <PackageReference Include="Concentus" Version="[2.2.3]" />
 
-    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio" Version="[2.2.1]" />
   </ItemGroup>
 
 </Project>
