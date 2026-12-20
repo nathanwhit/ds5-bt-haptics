@@ -8,6 +8,8 @@ Install Git for Windows and the .NET 8 SDK for Windows x64. Clone this fork to a
 
     git clone https://github.com/nathanwhit/ds5-bt-haptics.git local-bridge
 
+Double-click **Add to Start Menu.cmd** once to create a **DualSense Tray** shortcut for your Windows account. Search for it in Start to launch without a console window or right-click it and select **Pin to Start**. This leaves the sign-in setting unchanged. Updates keep the shortcut working. Run the script again if you move the checkout.
+
 ### Moving from the ZIP
 
 To preserve HidHide and Windows startup paths, exit the tray and console, rename the old folder to local-bridge-backup, then clone into the original location. For example, from PowerShell in Downloads:
